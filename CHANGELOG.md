@@ -16,6 +16,8 @@
 
 <!-- Your comment below this -->
 
+`danger local` now gives each entry in `danger.git.commits` its full commit message, including the body, instead of only the first line. - [@pillep]
+
 `danger local` no longer stops a rule that calls `danger.git.diffForFile` or `danger.git.linesOfCode()` on a created, renamed, or deleted file. The missing side of the diff reads as an empty string, as it does on GitHub, with no error log; a missing commit still logs the `git show` error. - [@fbartho]
 Large GitLab discussion comments can now be created and updated without failing with "414 Request-URI Too Large". - [@fbartho]
 

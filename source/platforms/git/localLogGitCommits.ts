@@ -1,6 +1,5 @@
 import { execFileSync } from "child_process"
 
-const delimiter = "\t"
 const fieldMap = {
   hash: "%H",
   treeHash: "%T",
@@ -12,48 +11,22 @@ const fieldMap = {
   committerEmail: "%ce",
   committerDate: "%cd",
   subject: "%s",
+  message: "%B",
 }
 
-export type GitLogOptions = {
+type GitLogField = keyof typeof fieldMap
+
+export type GitLogOptions<F extends GitLogField> = {
   number: number
   branch: string
-  fields: ReadonlyArray<Partial<keyof typeof fieldMap>>
+  fields: readonly [F, ...F[]]
 }
 
-export type GitLogCommit = {
-  hash: string
-  treeHash: string
-  abbrevParentHashes: string
-  authorName: string
-  authorEmail: string
-  authorDate: string
-  committerName: string
-  committerEmail: string
-  committerDate: string
-  subject: string
-}
+const createCommandArguments = (options: GitLogOptions<GitLogField>) => {
+  // Use NUL to separate fields and terminate each commit record.
+  const format = options.fields.map((field) => fieldMap[field]).join("%x00")
+  const command = ["log", "-l0", `-n ${options.number}`, "-z", `--pretty=tformat:${format}`]
 
-const createCommandArguments = (options: GitLogOptions) => {
-  // Start constructing command
-  let command: string[] = ["log", "-l0"]
-
-  command.push(`-n ${options.number}`)
-
-  // Start of custom format
-  let prettyArgument = "--pretty=@begin@"
-
-  // Iterating through the fields and adding them to the custom format
-  if (options.fields) {
-    options.fields.forEach((field) => {
-      prettyArgument += delimiter + fieldMap[field]
-    })
-  }
-
-  // Close custom format
-  prettyArgument += "@end@"
-  command.push(prettyArgument)
-
-  // Append branch (revision range) if specified
   if (options.branch) {
     command.push(options.branch)
   }
@@ -61,37 +34,18 @@ const createCommandArguments = (options: GitLogOptions) => {
   return command
 }
 
-const parseCommits = (commits: readonly string[], fields: readonly string[]) =>
-  commits.map((rawCommit) => {
-    const parts = rawCommit.split("@end@")
-    const commit = parts[0].split(delimiter)
-
-    // Remove the first empty char from the array
-    commit.shift()
-
-    const parsed = {}
-
-    commit.forEach((commitField, index) => {
-      if (!fields[index]) {
-        return
-      }
-
-      parsed[fields[index]] = commitField
-    })
-
-    return parsed as GitLogCommit
-  })
-
-export const logGitCommits = (options: GitLogOptions) => {
+export const logGitCommits = <F extends GitLogField>(options: GitLogOptions<F>) => {
   const commandArguments = createCommandArguments(options)
-
   const stdout = execFileSync("git", commandArguments).toString()
-
-  const commits = stdout.split("@begin@")
-
-  if (commits[0] === "") {
-    commits.shift()
+  const values = stdout.split("\0").slice(0, -1)
+  const commits: Record<F, string>[] = []
+  for (let offset = 0; offset < values.length; offset += options.fields.length) {
+    const commit = {} as Record<F, string>
+    options.fields.forEach((field, index) => {
+      commit[field] = values[offset + index]
+    })
+    commits.push(commit)
   }
 
-  return parseCommits(commits, options.fields)
+  return commits
 }

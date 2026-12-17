@@ -10,7 +10,7 @@ const authorDate = "authorDate"
 const committerName = "committerName"
 const committerEmail = "committerEmail"
 const committerDate = "committerDate"
-const subject = "subject"
+const message = "Subject\n\nBody\n"
 
 const gitLogCommitMock = {
   hash,
@@ -22,7 +22,7 @@ const gitLogCommitMock = {
   committerName,
   committerEmail,
   committerDate,
-  subject,
+  message,
 }
 
 jest.mock("../localLogGitCommits", () => ({
@@ -55,7 +55,7 @@ it("generates a JSON-like commit message", () => {
         email: committerEmail,
         date: committerDate,
       },
-      message: subject,
+      message: "Subject\n\nBody",
       tree: treeHash,
       url: expect.stringContaining(hash),
     },
